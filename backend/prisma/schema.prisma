@@ -1,0 +1,104 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id        String   @id @default(cuid())
+  email     String   @unique
+  password  String
+  firstName String?
+  lastName  String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  
+  tenants   Tenant[]
+  
+  @@map("users")
+}
+
+model Tenant {
+  id           String   @id @default(cuid())
+  name         String
+  shopifyDomain String? @unique
+  shopifyToken String?
+  apiKey       String?
+  apiSecret    String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+  
+  userId       String
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  customers    Customer[]
+  orders       Order[]
+  products     Product[]
+  
+  @@map("tenants")
+}
+
+model Customer {
+  id              String   @id @default(cuid())
+  shopifyId       String
+  tenantId        String
+  email           String
+  firstName       String?
+  lastName        String?
+  phone           String?
+  totalSpent      Float    @default(0)
+  ordersCount     Int      @default(0)
+  createdAt       DateTime @default(now())
+  shopifyCreatedAt DateTime?
+  
+  tenant          Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  orders          Order[]
+  
+  @@unique([shopifyId, tenantId])
+  @@map("customers")
+}
+
+model Order {
+  id              String   @id @default(cuid())
+  shopifyId       String
+  tenantId        String
+  customerId      String?
+  orderNumber     String
+  totalPrice      Float
+  subtotalPrice   Float?
+  taxPrice        Float?
+  currency        String   @default("USD")
+  financialStatus String?
+  fulfillmentStatus String?
+  createdAt       DateTime @default(now())
+  shopifyCreatedAt DateTime?
+  
+  tenant          Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  customer        Customer? @relation(fields: [customerId], references: [id])
+  
+  @@unique([shopifyId, tenantId])
+  @@map("orders")
+}
+
+model Product {
+  id              String   @id @default(cuid())
+  shopifyId       String
+  tenantId        String
+  title           String
+  handle          String
+  vendor          String?
+  productType     String?
+  price           Float?
+  compareAtPrice  Float?
+  status          String   @default("active")
+  createdAt       DateTime @default(now())
+  shopifyCreatedAt DateTime?
+  
+  tenant          Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  
+  @@unique([shopifyId, tenantId])
+  @@map("products")
+}
